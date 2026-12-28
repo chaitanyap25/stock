@@ -23,15 +23,9 @@ class PriceService : Service() {
                 .apply { setSound(null, null) })
         val preferences = getSharedPreferences("app", MODE_PRIVATE)
         val stockName = preferences.getString("stock_name", "Stock") ?: "Stock"
-        val symbol = preferences.getString("symbol", stockName) ?: stockName
-        val ticker = symbol.substringBefore('.')
-        startForeground(1, build(
-            "₹",
-            "$ticker : Loading",
-            "$stockName ($ticker) : CMP",
-            "Loading price",
-            ""
-        ))
+        val ticker = preferences.getString("symbol", stockName)?.substringBeforeLast('.') ?: stockName
+        startForeground(1, build("₹", "$ticker : Loading CMP", "Waiting for latest quote"))
+        StockWidgetProvider.refreshWidgets(this)
         task?.cancel(false)
         task = worker.schedule({ refresh() }, 0, TimeUnit.SECONDS)
         return START_STICKY
@@ -40,29 +34,30 @@ class PriceService : Service() {
     private fun refresh() {
         val preferences = getSharedPreferences("app", MODE_PRIVATE)
         val symbol = preferences.getString("symbol", null) ?: return
-        val stockName = preferences.getString("stock_name", symbol) ?: symbol
-        val ticker = symbol.substringBefore('.')
+        val ticker = symbol.substringBeforeLast('.')
         val manager = getSystemService(NotificationManager::class.java)
         runCatching { Yahoo.quote(symbol) }.onSuccess { q ->
             val change = q.price - q.previousClose
             val percent = change / q.previousClose * 100
             val time = LocalTime.now().withNano(0)
             val price = "₹%,.2f".format(Locale.US, q.price)
+            preferences.edit()
+                .putString("last_price", q.price.toString())
+                .putString("last_updated", time.toString())
+                .apply()
             manager.notify(1, build(
                 "₹",
                 "$ticker : $price",
-                "$stockName ($ticker) : CMP",
-                price,
                 "%+.2f (%+.2f%%), checked %s".format(Locale.US, change, percent, time)
             ))
+            StockWidgetProvider.refreshWidgets(this)
         }.onFailure {
             manager.notify(1, build(
                 "₹",
-                "$ticker : unavailable",
-                "$stockName ($ticker) : CMP",
-                "Price unavailable",
+                "$ticker : Price unavailable",
                 "Retrying shortly."
             ))
+            StockWidgetProvider.refreshWidgets(this)
         }
         task = worker.schedule({ refresh() }, if (marketOpen()) 30L else 900L, TimeUnit.SECONDS)
     }
@@ -88,27 +83,20 @@ class PriceService : Service() {
         return Icon.createWithBitmap(bitmap)
     }
 
-    private fun build(
-        glyph: String,
-        compactText: String,
-        title: String,
-        price: String,
-        details: String
-    ): Notification {
+    private fun build(glyph: String, quote: String, details: String): Notification {
         val open = PendingIntent.getActivity(this, 0,
             Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val compact = RemoteViews(packageName, R.layout.notification_price_compact).apply {
-            setTextViewText(R.id.notification_summary, compactText)
+            setTextViewText(R.id.notification_quote, quote)
         }
         val expanded = RemoteViews(packageName, R.layout.notification_price_expanded).apply {
-            setTextViewText(R.id.notification_title, title)
-            setTextViewText(R.id.notification_price, price)
+            setTextViewText(R.id.notification_quote, quote)
             setTextViewText(R.id.notification_details, details)
         }
         return Notification.Builder(this, "price")
             .setSmallIcon(icon(glyph))
-            .setContentTitle(title)
-            .setContentText(price)
+            .setContentTitle(quote)
+            .setContentText(details)
             .setContentIntent(open)
             .setStyle(Notification.DecoratedCustomViewStyle())
             .setCustomContentView(compact)

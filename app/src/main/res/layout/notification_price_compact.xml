@@ -9,7 +9,7 @@
     android:paddingBottom="12dp">
 
     <TextView
-        android:id="@+id/notification_summary"
+        android:id="@+id/notification_quote"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:ellipsize="end"

@@ -15,5 +15,16 @@
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Shows a user-selected stock price in an ongoing notification"/>
         </service>
+        <receiver
+            android:name=".StockWidgetProvider"
+            android:exported="true"
+            android:label="@string/stock_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/stock_widget_info"/>
+        </receiver>
     </application>
 </manifest>

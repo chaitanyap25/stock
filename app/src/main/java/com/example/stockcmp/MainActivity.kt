@@ -57,7 +57,10 @@ class MainActivity : Activity() {
             getSharedPreferences("app", MODE_PRIVATE).edit()
                 .putString("symbol", stock.symbol)
                 .putString("stock_name", stockName)
+                .remove("last_price")
+                .remove("last_updated")
                 .apply()
+            StockWidgetProvider.refreshWidgets(this)
             startForegroundService(Intent(this, PriceService::class.java))
             status.text = "Showing $stockName CMP in the notification."
         }

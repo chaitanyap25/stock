@@ -9,19 +9,11 @@
     android:paddingBottom="12dp">
 
     <TextView
-        android:id="@+id/notification_title"
+        android:id="@+id/notification_quote"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:ellipsize="end"
-        android:maxLines="2"
-        android:textSize="20sp"
-        android:textStyle="bold" />
-
-    <TextView
-        android:id="@+id/notification_price"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:maxLines="1"
         android:textSize="28sp"
         android:textStyle="bold" />
 
