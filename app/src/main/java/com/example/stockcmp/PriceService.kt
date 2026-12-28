@@ -23,7 +23,7 @@ class PriceService : Service() {
                 .apply { setSound(null, null) })
         val stockName = getSharedPreferences("app", MODE_PRIVATE)
             .getString("stock_name", "Stock") ?: "Stock"
-        startForeground(1, build(glyph(stockName), "$stockName : CMP", "Loading price", ""))
+        startForeground(1, build("₹", "$stockName : CMP", "Loading price", ""))
         task?.cancel(false)
         task = worker.schedule({ refresh() }, 0, TimeUnit.SECONDS)
         return START_STICKY
@@ -39,14 +39,14 @@ class PriceService : Service() {
             val percent = change / q.previousClose * 100
             val time = LocalTime.now().withNano(0)
             manager.notify(1, build(
-                glyph(stockName),
+                "₹",
                 "$stockName : CMP",
                 "₹%,.2f".format(Locale.US, q.price),
                 "%+.2f (%+.2f%%), checked %s".format(Locale.US, change, percent, time)
             ))
         }.onFailure {
             manager.notify(1, build(
-                glyph(stockName),
+                "₹",
                 "$stockName : CMP",
                 "Price unavailable",
                 "Retrying shortly."
@@ -61,8 +61,6 @@ class PriceService : Service() {
         return now.dayOfWeek.value <= 5 &&
             now.toLocalTime() >= LocalTime.of(9, 15) && now.toLocalTime() <= LocalTime.of(15, 30)
     }
-
-    private fun glyph(name: String): String = name.take(1).uppercase(Locale.US).ifBlank { "S" }
 
     private fun icon(text: String): Icon {
         val bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
