@@ -13,6 +13,7 @@ To update the app later, you may need to uninstall the old one first.
 
 ## Use
 Search a company, tap it, and allow notifications. Open the notification shade to see
-the stock name and CMP; Android only shows a compact icon in the status bar.
+the ticker and CMP; expand the notification for the stock name and price details.
+Android only shows a compact icon in the status bar.
 Disable battery optimisation for the app if updates stop.
 Prices come from an unofficial Yahoo Finance source and may be delayed.

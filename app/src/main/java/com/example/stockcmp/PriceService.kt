@@ -21,9 +21,17 @@ class PriceService : Service() {
         manager.createNotificationChannel(
             NotificationChannel("price", "Stock price", NotificationManager.IMPORTANCE_DEFAULT)
                 .apply { setSound(null, null) })
-        val stockName = getSharedPreferences("app", MODE_PRIVATE)
-            .getString("stock_name", "Stock") ?: "Stock"
-        startForeground(1, build("₹", "$stockName : CMP", "Loading price", ""))
+        val preferences = getSharedPreferences("app", MODE_PRIVATE)
+        val stockName = preferences.getString("stock_name", "Stock") ?: "Stock"
+        val symbol = preferences.getString("symbol", stockName) ?: stockName
+        val ticker = symbol.substringBefore('.')
+        startForeground(1, build(
+            "₹",
+            "$ticker : Loading",
+            "$stockName ($ticker) : CMP",
+            "Loading price",
+            ""
+        ))
         task?.cancel(false)
         task = worker.schedule({ refresh() }, 0, TimeUnit.SECONDS)
         return START_STICKY
@@ -33,21 +41,25 @@ class PriceService : Service() {
         val preferences = getSharedPreferences("app", MODE_PRIVATE)
         val symbol = preferences.getString("symbol", null) ?: return
         val stockName = preferences.getString("stock_name", symbol) ?: symbol
+        val ticker = symbol.substringBefore('.')
         val manager = getSystemService(NotificationManager::class.java)
         runCatching { Yahoo.quote(symbol) }.onSuccess { q ->
             val change = q.price - q.previousClose
             val percent = change / q.previousClose * 100
             val time = LocalTime.now().withNano(0)
+            val price = "₹%,.2f".format(Locale.US, q.price)
             manager.notify(1, build(
                 "₹",
-                "$stockName : CMP",
-                "₹%,.2f".format(Locale.US, q.price),
+                "$ticker : $price",
+                "$stockName ($ticker) : CMP",
+                price,
                 "%+.2f (%+.2f%%), checked %s".format(Locale.US, change, percent, time)
             ))
         }.onFailure {
             manager.notify(1, build(
                 "₹",
-                "$stockName : CMP",
+                "$ticker : unavailable",
+                "$stockName ($ticker) : CMP",
                 "Price unavailable",
                 "Retrying shortly."
             ))
@@ -76,12 +88,17 @@ class PriceService : Service() {
         return Icon.createWithBitmap(bitmap)
     }
 
-    private fun build(glyph: String, title: String, price: String, details: String): Notification {
+    private fun build(
+        glyph: String,
+        compactText: String,
+        title: String,
+        price: String,
+        details: String
+    ): Notification {
         val open = PendingIntent.getActivity(this, 0,
             Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val compact = RemoteViews(packageName, R.layout.notification_price_compact).apply {
-            setTextViewText(R.id.notification_title, title)
-            setTextViewText(R.id.notification_price, price)
+            setTextViewText(R.id.notification_summary, compactText)
         }
         val expanded = RemoteViews(packageName, R.layout.notification_price_expanded).apply {
             setTextViewText(R.id.notification_title, title)
