@@ -13,7 +13,7 @@
         <service android:name=".PriceService" android:exported="false"
             android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Shows a user-selected stock price in the status bar"/>
+                android:value="Shows a user-selected stock price in an ongoing notification"/>
         </service>
     </application>
 </manifest>

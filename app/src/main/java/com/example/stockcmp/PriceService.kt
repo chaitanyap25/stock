@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.*
 import android.graphics.drawable.Icon
 import android.os.*
+import android.widget.RemoteViews
 import java.time.*
 import java.util.Locale
 import java.util.concurrent.*
@@ -20,24 +21,36 @@ class PriceService : Service() {
         manager.createNotificationChannel(
             NotificationChannel("price", "Stock price", NotificationManager.IMPORTANCE_DEFAULT)
                 .apply { setSound(null, null) })
-        startForeground(1, build("…", "Stock CMP", "Loading price"))
+        val stockName = getSharedPreferences("app", MODE_PRIVATE)
+            .getString("stock_name", "Stock") ?: "Stock"
+        startForeground(1, build(glyph(stockName), "$stockName : CMP", "Loading price", ""))
         task?.cancel(false)
         task = worker.schedule({ refresh() }, 0, TimeUnit.SECONDS)
         return START_STICKY
     }
 
     private fun refresh() {
-        val symbol = getSharedPreferences("app", MODE_PRIVATE).getString("symbol", null) ?: return
+        val preferences = getSharedPreferences("app", MODE_PRIVATE)
+        val symbol = preferences.getString("symbol", null) ?: return
+        val stockName = preferences.getString("stock_name", symbol) ?: symbol
         val manager = getSystemService(NotificationManager::class.java)
         runCatching { Yahoo.quote(symbol) }.onSuccess { q ->
             val change = q.price - q.previousClose
             val percent = change / q.previousClose * 100
             val time = LocalTime.now().withNano(0)
-            manager.notify(1, build(short(q.price),
-                "$symbol  ₹%.2f".format(q.price),
-                "%+.2f (%+.2f%%), checked %s".format(change, percent, time)))
+            manager.notify(1, build(
+                glyph(stockName),
+                "$stockName : CMP",
+                "₹%,.2f".format(Locale.US, q.price),
+                "%+.2f (%+.2f%%), checked %s".format(Locale.US, change, percent, time)
+            ))
         }.onFailure {
-            manager.notify(1, build("--", symbol, "Price unavailable. Retrying."))
+            manager.notify(1, build(
+                glyph(stockName),
+                "$stockName : CMP",
+                "Price unavailable",
+                "Retrying shortly."
+            ))
         }
         task = worker.schedule({ refresh() }, if (marketOpen()) 30L else 900L, TimeUnit.SECONDS)
     }
@@ -49,11 +62,7 @@ class PriceService : Service() {
             now.toLocalTime() >= LocalTime.of(9, 15) && now.toLocalTime() <= LocalTime.of(15, 30)
     }
 
-    private fun short(p: Double): String = when {
-        p >= 100_000 -> "%.1fL".format(Locale.US, p / 100_000)
-        p >= 10_000 -> "%.1fK".format(Locale.US, p / 1000)
-        else -> "%.0f".format(Locale.US, p)
-    }
+    private fun glyph(name: String): String = name.take(1).uppercase(Locale.US).ifBlank { "S" }
 
     private fun icon(text: String): Icon {
         val bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
@@ -69,14 +78,26 @@ class PriceService : Service() {
         return Icon.createWithBitmap(bitmap)
     }
 
-    private fun build(short: String, title: String, body: String): Notification {
+    private fun build(glyph: String, title: String, price: String, details: String): Notification {
         val open = PendingIntent.getActivity(this, 0,
             Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val compact = RemoteViews(packageName, R.layout.notification_price_compact).apply {
+            setTextViewText(R.id.notification_title, title)
+            setTextViewText(R.id.notification_price, price)
+        }
+        val expanded = RemoteViews(packageName, R.layout.notification_price_expanded).apply {
+            setTextViewText(R.id.notification_title, title)
+            setTextViewText(R.id.notification_price, price)
+            setTextViewText(R.id.notification_details, details)
+        }
         return Notification.Builder(this, "price")
-            .setSmallIcon(icon(short))
+            .setSmallIcon(icon(glyph))
             .setContentTitle(title)
-            .setContentText(body)
+            .setContentText(price)
             .setContentIntent(open)
+            .setStyle(Notification.DecoratedCustomViewStyle())
+            .setCustomContentView(compact)
+            .setCustomBigContentView(expanded)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .build()

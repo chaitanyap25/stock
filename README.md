@@ -12,6 +12,7 @@ If the Actions tab shows no run, check that the .github folder was uploaded.
 To update the app later, you may need to uninstall the old one first.
 
 ## Use
-Search a company, tap it, and allow notifications.
+Search a company, tap it, and allow notifications. Open the notification shade to see
+the stock name and CMP; Android only shows a compact icon in the status bar.
 Disable battery optimisation for the app if updates stop.
 Prices come from an unofficial Yahoo Finance source and may be delayed.

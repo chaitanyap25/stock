@@ -21,7 +21,7 @@ class MainActivity : Activity() {
         }
         val search = Button(this).apply { text = "Search" }
         val stop = Button(this).apply { text = "Stop showing price" }
-        val status = TextView(this).apply { text = "Search, then tap a stock to show its price." }
+        val status = TextView(this).apply { text = "Search, then tap a stock to show its CMP." }
         val list = ListView(this)
 
         val root = LinearLayout(this).apply {
@@ -52,10 +52,14 @@ class MainActivity : Activity() {
             }
         }
         list.setOnItemClickListener { _, _, position, _ ->
-            val symbol = results[position].symbol
-            getSharedPreferences("app", MODE_PRIVATE).edit().putString("symbol", symbol).apply()
+            val stock = results[position]
+            val stockName = stock.name.ifBlank { stock.symbol }
+            getSharedPreferences("app", MODE_PRIVATE).edit()
+                .putString("symbol", stock.symbol)
+                .putString("stock_name", stockName)
+                .apply()
             startForegroundService(Intent(this, PriceService::class.java))
-            status.text = "Showing $symbol in the status bar."
+            status.text = "Showing $stockName CMP in the notification."
         }
         stop.setOnClickListener {
             stopService(Intent(this, PriceService::class.java))
